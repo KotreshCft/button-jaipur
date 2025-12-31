@@ -206,6 +206,10 @@ let dataReceived = false; // Flag to indicate if data was received
 // Store latest data from each device
 let latestDataPerDevice = [];
 
+// Track which devices have sent 'S' to start the game
+let deviceStartSignals = [false, false]; // [player1, player2]
+let gameStartPending = false; // Flag to prevent multiple game starts
+
 // Setup parser for a specific port index
 function setupParserForPort(index) {
     console.log(chalk.blue(`Setting up parser for device ${index + 1}...`));
@@ -226,12 +230,29 @@ function setupParserForPort(index) {
 
         // Check if USB device sent 's' or 'S' to start the game
         if (trimmedData.toLowerCase() === 's') {
-            console.log(chalk.green.bold('USB device sent start signal "S" - triggering game start!'));
-            // Wait 2 seconds then emit game start signal
-            setTimeout(() => {
-                io.emit('gameStartSignal', true);
-                console.log(chalk.green('Emitted gameStartSignal after 2 second delay'));
-            }, 2000);
+            deviceStartSignals[index] = true;
+            console.log(chalk.green(`Player ${index + 1} sent start signal "S"`));
+
+            // Check if BOTH devices have sent 'S' (or only 1 device configured)
+            const configuredDevices = portNames.length;
+            const readyDevices = deviceStartSignals.filter((v, i) => i < configuredDevices && v === true).length;
+
+            console.log(chalk.cyan(`  Ready: ${readyDevices}/${configuredDevices} devices`));
+
+            if (readyDevices >= configuredDevices && !gameStartPending) {
+                gameStartPending = true;
+                console.log(chalk.green.bold('All devices ready - triggering game start!'));
+
+                // Wait 2 seconds then emit game start signal
+                setTimeout(() => {
+                    io.emit('gameStartSignal', true);
+                    console.log(chalk.green('Emitted gameStartSignal after 2 second delay'));
+
+                    // Reset signals for next game
+                    deviceStartSignals = [false, false];
+                    gameStartPending = false;
+                }, 2000);
+            }
             return; // Don't process 's' as game data
         }
 
@@ -391,20 +412,9 @@ io.on('connection', (socket) => {
     io.emit('restartApp', true); // Notify all clients to restart
     console.log('Emitted restartApp event to all clients');
 });
-    // Event listener for old_video start
-    socket.on('oldStart', (data) => {
-        handleGameEvent('oldStart', 'OLD', true);
-        console.log("old button is calling - sending 's' to ALL USB devices");
-        startSendingData(); // Send 's' to BOTH USB devices
-        io.emit('gameStartSignal', true); // Signal display to start countdown
-    });
-     // Event listener for new_video start
-    socket.on('newStart', (data) => {
-        handleGameEvent('newStart', 'NEW', true);
-        console.log("new button is calling - sending 's' to ALL USB devices");
-        startSendingData(); // Send 's' to BOTH USB devices
-        io.emit('gameStartSignal', true); // Signal display to start countdown
-    });
+    // NOTE: oldStart and newStart removed - game is controlled entirely by USB signals
+    // Game starts when BOTH USB devices send 'S'
+    // Game ends when timer finishes, then 'F' is sent to USB devices
 
     // Event listener for game end (timer finished)
     socket.on('gameEnd', (data) => {

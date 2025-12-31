@@ -93,11 +93,6 @@
             color: #00ff00 !important;
         }
 
-        /* Timer turns GREEN when game ends */
-        .timer.game-ended {
-            color: #00ff00 !important;
-        }
-
         /* Blinking animation */
         @keyframes blink {
             0%, 50% { opacity: 1; }
@@ -226,11 +221,10 @@
             }
             console.log('Game ended! Player 1:', player1Count, 'Player 2:', player2Count);
 
-            // Keep showing final scores, timer shows 00:00
+            // Keep showing final scores, timer shows 00:00 (stays RED)
             timerDisplay.textContent = '00:00';
-            timerDisplay.classList.add('game-ended');
 
-            // Make only WINNER score GREEN (loser stays RED)
+            // Make only WINNER score GREEN (loser stays RED, timer stays RED)
             if (player1Count > player2Count) {
                 // Player 1 wins - green
                 player1Display.classList.add('winner');
@@ -272,8 +266,7 @@
             player1Count = 0;
             player2Count = 0;
 
-            // Remove green classes
-            timerDisplay.classList.remove('game-ended');
+            // Remove winner green classes (timer stays RED always)
             player1Display.classList.remove('winner');
             player2Display.classList.remove('winner');
 
