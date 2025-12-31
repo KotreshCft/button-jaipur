@@ -1,0 +1,6 @@
+{
+    "player1": "COM17",
+    "player2": "",
+    "baudRate": 9600,
+    "gameDuration": 20
+}

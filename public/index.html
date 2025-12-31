@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumen Ride</title>
+  <style>
+    @font-face {
+      font-family: 'Brother-1816';
+      src: url("codeDump/Brother 1816 Font/07-brother1816-regular.otf") format("opentype");
+      font-weight: 400;
+      font-style: normal;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Brother-1816', sans-serif;
+      font-weight: 400;
+      background: url("Frame 3.png") no-repeat center center fixed;
+      background-size: cover;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      text-align: center;
+      padding-top: 15vh; /* Added padding to push content down */
+    }
+
+    .mode-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      align-items: center;
+      margin-left: -450px; /* Move buttons to the left */
+    }
+
+    .mode-button {
+      background: #8A4AF3;
+      color: #fff;
+      padding: 15px 40px;
+      font-size: 1.2rem;
+      font-family: 'Brother-1816', sans-serif;
+      font-weight: 400;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+      transition: transform 0.2s;
+      width: 200px;
+    }
+
+    .mode-button:hover {
+      transform: scale(1.05);
+    }
+
+    .inactive {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="mode-buttons">
+    <button class="mode-button" id="start">Start</button>
+    <button class="mode-button" id="reset">Reset</button>
+  </div>
+
+  <script src="/node_modules/socket.io/client-dist/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let isPlaying = false;
+
+    function updateButtonStates() {
+      const startButton = document.getElementById('start');
+      const resetButton = document.getElementById('reset');
+
+      if (isPlaying) {
+        startButton.classList.add('inactive');
+      } else {
+        startButton.classList.remove('inactive');
+      }
+    }
+
+    document.getElementById("start").addEventListener("click", () => {
+      socket.emit("oldStart", { oldStart: true });
+      isPlaying = true;
+      updateButtonStates();
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      socket.emit("gameRestart", { gameRestart: true });
+      localStorage.setItem('isFullscreen', document.fullscreenElement ? 'true' : 'false');
+      isPlaying = false;
+      updateButtonStates();
+      location.reload();
+    });
+
+    socket.on("restartApp", () => {
+      localStorage.setItem('isFullscreen', document.fullscreenElement ? 'true' : 'false');
+      isPlaying = false;
+      updateButtonStates();
+      location.reload();
+    });
+
+    async function enableFullscreenIfNeeded() {
+      const isFullscreen = localStorage.getItem('isFullscreen') === 'true';
+      if (isFullscreen && !document.fullscreenElement) {
+        try {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          await document.documentElement.requestFullscreen();
+        } catch (err) {
+          console.error(`Fullscreen error: ${err.message}`);
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      enableFullscreenIfNeeded();
+      updateButtonStates();
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      localStorage.setItem('isFullscreen', document.fullscreenElement ? 'true' : 'false');
+    });
+
+    function toggleFullScreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => console.error(err));
+      } else {
+        document.exitFullscreen().catch(err => console.error(err));
+      }
+    }
+
+    let lastTouch = 0;
+    document.addEventListener('touchstart', (event) => {
+      const currentTime = new Date().getTime();
+      const delta = currentTime - lastTouch;
+      if (delta < 500 && delta > 0) {
+        event.preventDefault();
+        toggleFullScreen();
+      }
+      lastTouch = currentTime;
+    });
+
+    document.addEventListener('dblclick', toggleFullScreen);
+  </script>
+</body>
+
+</html>
