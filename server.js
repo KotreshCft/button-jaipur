@@ -206,8 +206,6 @@ let dataReceived = false; // Flag to indicate if data was received
 // Store latest data from each device
 let latestDataPerDevice = [];
 
-// Track which devices have sent 'S' to start the game
-let deviceStartSignals = [false, false]; // [player1, player2]
 let gameStartPending = false; // Flag to prevent multiple game starts
 
 // Setup parser for a specific port index
@@ -230,26 +228,30 @@ function setupParserForPort(index) {
 
         // Check if USB device sent 's' or 'S' to start the game
         if (trimmedData.toLowerCase() === 's') {
-            deviceStartSignals[index] = true;
             console.log(chalk.green(`Player ${index + 1} sent start signal "S"`));
 
-            // Check if BOTH devices have sent 'S' (or only 1 device configured)
-            const configuredDevices = portNames.length;
-            const readyDevices = deviceStartSignals.filter((v, i) => i < configuredDevices && v === true).length;
-
-            console.log(chalk.cyan(`  Ready: ${readyDevices}/${configuredDevices} devices`));
-
-            if (readyDevices >= configuredDevices && !gameStartPending) {
+            if (!gameStartPending) {
                 gameStartPending = true;
-                console.log(chalk.green.bold('All devices ready - triggering game start!'));
+                console.log(chalk.green.bold('Start signal received - sending s to all devices!'));
+
+                // Immediately send 's' to all hardware COM ports
+                serialPorts.forEach((port, i) => {
+                    if (port && port.isOpen) {
+                        port.write('k', (err) => {
+                            if (err) {
+                                console.error(chalk.red(`Error sending 'k' to ${portNames[i]}:`), err.message);
+                            } else {
+                                console.log(chalk.green(`k sent to ${portNames[i]}`));
+                            }
+                        });
+                    }
+                });
+                sendingData = true;
 
                 // Wait 2 seconds then emit game start signal
                 setTimeout(() => {
                     io.emit('gameStartSignal', true);
                     console.log(chalk.green('Emitted gameStartSignal after 2 second delay'));
-
-                    // Reset signals for next game
-                    deviceStartSignals = [false, false];
                     gameStartPending = false;
                 }, 2000);
             }
